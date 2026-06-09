@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Лабораторная: Кислотность и щелочность почвенных растворов</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(to bottom, #e8f5e9, #f1f8e9);
+            color: #1b5e20;
+        }
+        header {
+            text-align: center;
+            background: #2e7d32;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        h1, h2, h3 { color: #1b5e20; }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 2px solid #81c784;
+            border-radius: 10px;
+        }
+        button {
+            background: #2e7d32;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            margin: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover { background: #1b5e20; }
+        button.correction { background: #f57c00; }
+        button.correction:hover { background: #e65100; }
+        .result {
+            font-weight: bold;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            min-height: 80px;
+            font-size: 18px;
+        }
+        .acid { background: #ffebee; color: #c62828; }
+        .neutral { background: #e8f5e9; color: #2e7d32; }
+        .alkaline { background: #e3f2fd; color: #1565c0; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #81c784;
+            padding: 12px;
+            text-align: center;
+        }
+        th { background: #a5d6a7; }
+        #map {
+            height: 450px;
+            border-radius: 10px;
+            border: 3px solid #66bb6a;
+        }
+        .plants {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f1f8e9;
+            border-radius: 12px;
+            border: 2px solid #81c784;
+            text-align: center;
+        }
+        .plant-status {
+            font-size: 52px;
+            margin: 15px 0;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            font-size: 14px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔬 Лабораторная работа 9 класс</h1>
+            <h2>Различать кислотность и щелочность растворов</h2>
+            <p><strong>Тема:</strong> Определение pH почвенных растворов в районе Петропавловска</p>
+        </header>
+
+        <div class="section">
+            <h2>🔍 Ход работы</h2>
+            
+            <h3>1. Изучите карту и выберите место отбора проб</h3>
+            <p>На карте отмечены разные районы вокруг <strong>Петропавловска</strong>. Нажмите на маркер, чтобы выбрать почву для анализа.</p>
+            <div id="map"></div>
+
+            <h3 style="margin-top: 25px;">2. Добавьте универсальный индикатор</h3>
+            <div style="text-align:center;">
+                <button onclick="addUniversalIndicator()">Добавить универсальный индикатор</button>
+            </div>
+
+            <div id="resultArea" class="result" style="display:none;"></div>
+
+            <h3>3. Результаты наблюдений</h3>
+            <table id="resultsTable">
+                <thead>
+                    <tr>
+                        <th>Место (Район)</th>
+                        <th>Цвет индикатора</th>
+                        <th>pH (примерно)</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+
+            <h3 style="margin-top: 30px;">4. Коррекция pH почвы (внесение удобрений)</h3>
+            <div style="text-align:center; margin:20px 0;" id="correctionButtons" style="display:none;">
+                <button class="correction" onclick="applyCorrection('lime')">Внести известь Ca(OH)₂</button>
+                <button class="correction" onclick="applyCorrection('gypsum')">Внести гипс CaSO₄</button>
+                <p style="font-size:14px; color:#555; margin-top:10px;">
+                    Можно вносить多次. Будьте осторожны — можно переборщить!
+                </p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>🌱 Как чувствует себя пшеница в выбранной почве</h2>
+            <div class="plants" id="plantStatus">
+                <p style="font-size:18px; color:#555;">Выберите место на карте, чтобы увидеть состояние растений</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>Разработано для 9 класса РК • Петропавловск и окрестности • Автор: Сыздыков Данияр</p>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const soilSamples = {
+            1: { name: "Северо-запад от Петропавловска", ph: 5.8, type: "слабокислый", color: "Оранжевый", lat: 54.95, lng: 69.05 },
+            2: { name: "Центр (окр. города)", ph: 6.8, type: "нейтральный", color: "Зелёный / Жёлто-зелёный", lat: 54.87, lng: 69.15 },
+            3: { name: "Юго-восток (степь)", ph: 6.3, type: "слабокислый", color: "Жёлто-зелёный", lat: 54.75, lng: 69.35 },
+            4: { name: "Восток от города", ph: 7.8, type: "щелочной", color: "Синий", lat: 54.80, lng: 69.45 },
+            5: { name: "Запад (пригород)", ph: 8.3, type: "сильнощелочной", color: "Фиолетовый", lat: 54.90, lng: 68.95 },
+            6: { name: "Север (район Ишима)", ph: 7.1, type: "нейтральный", color: "Зелёный", lat: 55.05, lng: 69.10 }
+        };
+
+        let currentSample = null;
+        let currentPh = null;
+        let map;
+
+        function initMap() {
+            map = L.map('map').setView([54.87, 69.15], 11);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+
+            Object.keys(soilSamples).forEach(key => {
+                const s = soilSamples[key];
+                const marker = L.marker([s.lat, s.lng]).addTo(map);
+                marker.bindPopup(`<b>${s.name}</b><br>pH ≈ ${s.ph}<br>Нажмите для выбора`);
+                marker.on('click', () => selectSample(parseInt(key)));
+            });
+        }
+
+        function selectSample(num) {
+            currentSample = num;
+            const sample = soilSamples[num];
+            currentPh = sample.ph;
+
+            document.getElementById('resultArea').style.display = 'block';
+            document.getElementById('resultArea').innerHTML = `
+                <strong>Выбрано место: ${sample.name}</strong><br>
+                Нажмите кнопку «Добавить универсальный индикатор»
+            `;
+            document.getElementById('resultArea').className = 'result neutral';
+            document.getElementById('correctionButtons').style.display = 'none';
+
+            updatePlantStatus(sample);
+        }
+
+        function addUniversalIndicator() {
+            if (!currentSample) return alert("Сначала выберите место на карте!");
+            
+            const sample = soilSamples[currentSample];
+            currentPh = sample.ph;
+
+            let desc = `Универсальный индикатор окрасился в <strong>${sample.color}</strong><br>Исходный pH ≈ ${sample.ph}`;
+            
+            const resultArea = document.getElementById('resultArea');
+            resultArea.innerHTML = `
+                <strong>Результат для ${sample.name}:</strong><br>
+                ${desc}<br><br>
+                <button onclick="recordResult(${currentSample})">Записать в таблицу</button>
+            `;
+            
+            let className = 'result ';
+            if (sample.ph < 6.5) className += 'acid';
+            else if (sample.ph > 7.5) className += 'alkaline';
+            else className += 'neutral';
+            resultArea.className = className;
+
+            document.getElementById('correctionButtons').style.display = 'block';
+            updatePlantStatus(sample);
+        }
+
+        function recordResult(num) {
+            const sample = soilSamples[num];
+            const tbody = document.querySelector('#resultsTable tbody');
+            const row = `<tr><td>${sample.name}</td><td>${sample.color}</td><td>${sample.ph}</td></tr>`;
+            tbody.innerHTML += row;
+            alert(`Результат для ${sample.name} записан в таблицу!`);
+        }
+
+        function applyCorrection(type) {
+            if (!currentSample) return;
+
+            const oldPh = currentPh;
+            let change = 0;
+
+            if (type === 'lime') {
+                change = Math.max(0.25, (8.0 - currentPh) * 0.35); // можно переборщить
+                currentPh = Math.min(8.5, currentPh + change);
+            } 
+            else if (type === 'gypsum') {
+                change = Math.max(0.2, (currentPh - 5.5) * 0.32); // можно переборщить
+                currentPh = Math.max(5.5, currentPh - change);
+            }
+
+            currentPh = parseFloat(currentPh.toFixed(1));
+
+            const resultArea = document.getElementById('resultArea');
+            resultArea.innerHTML += `<br><br><strong style="color:#2e7d32">✅ pH изменился: ${oldPh} → ${currentPh}</strong>`;
+
+            updatePlantStatus({ ...soilSamples[currentSample], ph: currentPh });
+        }
+
+        function updatePlantStatus(sample) {
+            const plantDiv = document.getElementById('plantStatus');
+            let emoji = "🌾", statusText = "", description = "";
+
+            if (sample.ph < 6.0) {
+                emoji = "😣";
+                statusText = "Плохо себя чувствует (слишком кислая)";
+                description = "Пшеница и ячмень растут плохо, листья желтеют, урожай низкий";
+            } else if (sample.ph > 7.8) {
+                emoji = "🥀";
+                statusText = "Угнетённое состояние (слишком щелочная)";
+                description = "Хлороз листьев, плохое усвоение железа, замедленный рост";
+            } else if (sample.ph >= 6.0 && sample.ph <= 7.8) {
+                emoji = "🌱";
+                statusText = "Отлично себя чувствует";
+                description = "Отличный рост, богатый урожай пшеницы и ячменя";
+            }
+
+            plantDiv.innerHTML = `
+                <h3>${sample.name} (pH ${sample.ph})</h3>
+                <div class="plant-status">${emoji}</div>
+                <h4>${statusText}</h4>
+                <p>${description}</p>
+            `;
+        }
+
+        window.onload = initMap;
+    </script>
+</body>
+</html>
